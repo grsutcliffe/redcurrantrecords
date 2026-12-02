@@ -1,0 +1,35 @@
+name: Deploy website to AWS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['index.html', 'style.css', 'site.js', 'assets/**', '.github/workflows/deploy.yml']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: website-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: ${{ vars.AWS_ROLE_ARN != '' && vars.S3_BUCKET != '' && vars.CLOUDFRONT_DISTRIBUTION_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+      - name: Publish static files
+        env:
+          BUCKET: ${{ vars.S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          mkdir -p publish
+          cp index.html style.css site.js publish/
+          cp -R assets publish/
+          aws s3 sync publish/ "s3://$BUCKET/" --exclude ".gitkeep"
+      - name: Invalidate cache
+        env:
+          DISTRIBUTION: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*"
