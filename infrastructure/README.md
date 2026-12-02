@@ -1,0 +1,8 @@
+# AWS deployment (staging)
+Authenticate locally using AWS CLI/SSO with infrastructure provisioning permissions. From this directory run terraform init, terraform fmt, terraform validate, terraform plan -out=site.tfplan, then review and run terraform apply site.tfplan. Keep the state securely backed up outside Git; migrate it to a secure remote backend if collaborating. If a GitHub OIDC provider already exists, set existing_oidc_provider_arn in a local tfvars file before planning.
+
+This configuration uses standard pay-as-you-go CloudFront, NOT the flat-rate free plan. Review current AWS pricing before applying; check flat-rate compatibility and enrollment separately in the AWS console before using it. S3 versioning retains old copies and may incur charges. No DNS or custom certificate is provisioned, and nothing changes Wix. 
+
+Set GitHub repository Actions variables AWS_ROLE_ARN, S3_BUCKET, CLOUDFRONT_DISTRIBUTION_ID from the corresponding Terraform outputs. Run Deploy website to AWS manually from main. Future website pushes trigger the workflow. The job skips until all three variables exist. Only designated static files are uploaded; no Terraform state or credentials. No remote objects are deleted automatically. Test the preview_url and migrate all photos and missing functionality before switching domain DNS. Protect main against unauthorized changes; its workflows can assume the deployment role.
+
+Custom domain cutover is intentionally separate: request ACM certificate in us-east-1, validate via existing DNS, update Terraform distribution aliases and certificate, and only after testing update DNS. Preserve email records. Do not cancel Wix until migration is verified.
